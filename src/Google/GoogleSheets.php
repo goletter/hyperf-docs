@@ -32,6 +32,12 @@ class GoogleSheets
 
     private const VALUE_INPUT_OPTION = 'USER_ENTERED';
 
+    /** nextEmptyRow 每块探测行数（避免一次 A:A） */
+    private const EMPTY_ROW_PROBE_CHUNK = 5000;
+
+    /** nextEmptyRow 最大探测行（超大表请归档或显式指定行） */
+    private const EMPTY_ROW_PROBE_MAX = 100000;
+
     public function __construct(
         protected GoogleClient $googleClient,
     ) {
@@ -323,13 +329,13 @@ class GoogleSheets
             $startRow = 0;
 
             if ($hasNull) {
+                // 稀疏写必须先定位空行；稠密 append 不要探整列，交给 Sheets append API
                 $startRow = $this->nextEmptyRow($accessToken, $spreadsheetId, $appendRange);
                 $chunks = $this->expandSparseWrites($sheetPrefix . 'A' . $startRow, $values);
                 if ($chunks !== []) {
                     $this->applyValueChunks($accessToken, $spreadsheetId, $chunks);
                 }
             } else {
-                $startRow = $this->nextEmptyRow($accessToken, $spreadsheetId, $appendRange);
                 $body = new ValueRange([
                     'values' => $this->encodeSheetValues($values),
                 ]);
@@ -352,6 +358,9 @@ class GoogleSheets
 
                 $updatedValues = $response->getUpdates()?->getUpdatedData()?->getValues();
                 if (is_array($updatedValues) && $updatedValues !== []) {
+                    if ($startRow < 1) {
+                        $startRow = 1;
+                    }
                     $endRow = $startRow + count($updatedValues) - 1;
                     $readRange = $sheetPrefix . 'A' . $startRow . ':Z' . $endRow;
 
@@ -359,6 +368,18 @@ class GoogleSheets
                         'row' => $startRow,
                         'range' => $readRange,
                         'values' => $this->unwrapSingleRowValues($updatedValues, $rowCount),
+                    ];
+                }
+
+                // append 未带回 range 时，用写入值返回，避免再打 values.get / A:A
+                if ($startRow < 1) {
+                    return [
+                        'row' => 0,
+                        'range' => $updatedRange,
+                        'values' => $this->unwrapSingleRowValues(
+                            $this->encodeSheetValues($values),
+                            $rowCount
+                        ),
                     ];
                 }
             }
@@ -1723,19 +1744,40 @@ class GoogleSheets
 
     /**
      * 取表内下一空行（按 A 列已有数据行数 + 1）.
+     *
+     * 分块探测，避免 `A:A` 一次拉整列导致高并发下超时（cURL 28 / 0 bytes）。
      */
     private function nextEmptyRow(string $accessToken, string $spreadsheetId, string $appendRange): int
     {
         $sheetPrefix = $this->sheetPrefixFromRange($appendRange);
-        $probe = $sheetPrefix . 'A:A';
+        $chunk = self::EMPTY_ROW_PROBE_CHUNK;
+        $offset = 1;
+        $lastNonEmpty = 0;
+        $maxRow = self::EMPTY_ROW_PROBE_MAX;
 
-        $response = $this->getSheetsService($accessToken)
-            ->spreadsheets_values
-            ->get($spreadsheetId, $probe);
+        while ($offset <= $maxRow) {
+            $end = min($offset + $chunk - 1, $maxRow);
+            $probe = $sheetPrefix . 'A' . $offset . ':A' . $end;
+            $response = $this->getSheetsService($accessToken)
+                ->spreadsheets_values
+                ->get($spreadsheetId, $probe);
+            $rows = $response->getValues() ?? [];
+            $count = count($rows);
 
-        $rows = $response->getValues() ?? [];
+            if ($count === 0) {
+                break;
+            }
 
-        return count($rows) + 1;
+            $lastNonEmpty = $offset + $count - 1;
+            // 本块未填满：已到数据末尾
+            if ($count < ($end - $offset + 1)) {
+                break;
+            }
+
+            $offset = $end + 1;
+        }
+
+        return $lastNonEmpty + 1;
     }
 
     private function quoteSheetTitle(string $title): string

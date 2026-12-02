@@ -139,6 +139,14 @@ $docs->make('google', [
 ]);
 ```
 
+Google `appendCells`：
+
+- **稠密行**（无 `null`）不再先读整列 `A:A`，直接走 Sheets `append`
+- **稀疏行**（含 `null`）仍需探空行，改为分块探测（每块 5000 行），避免一次 `A:A` 打爆 Read QPM / 超时
+- Client 对 `cURL error 28` / timed out 自动最多重试 3 次（短退避）
+
+高并发写入同一 spreadsheet 时，业务侧仍建议限流（队列并发 1～3 或按表串行）。
+
 ### 从数据库读取平台凭证（使用说明）
 
 **适用**：OAuth 应用凭证（`client_id` / `secret` / `redirect_uri` 等）按环境或租户存在库里，不想写死在 `.env`。  
