@@ -15,30 +15,6 @@ return [
     */
     'config_source' => env('DOCS_CONFIG_SOURCE', 'file'),
 
-    // config_source=database：优先 JSON 列（columns.payload），否则读 attributes 平铺列
-    'database' => [
-        'connection' => env('DOCS_DB_CONNECTION'),
-        'table' => env('DOCS_CONFIG_TABLE', 'docs_platform_configs'),
-        'columns' => [
-            'platform' => 'platform',
-            'tenant_id' => 'tenant_id',
-            'payload' => 'config',
-        ],
-        'attributes' => [
-            'client_id',
-            'client_secret',
-            'redirect_uri',
-            'app_id',
-            'app_secret',
-            'api_key',
-            'drive_root_folder',
-            'scopes',
-            'timeout',
-            'connect_timeout',
-            'proxy',
-        ],
-    ],
-
     /*
     |--------------------------------------------------------------------------
     | 请求耗时日志（默认关闭）

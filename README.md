@@ -65,29 +65,6 @@ return [
     // file（默认）| database（读库，缺项回落 file）
     'config_source' => env('DOCS_CONFIG_SOURCE', 'file'),
 
-    'database' => [
-        'connection' => env('DOCS_DB_CONNECTION'), // null = 默认库
-        'table' => env('DOCS_CONFIG_TABLE', 'docs_platform_configs'),
-        'columns' => [
-            'platform' => 'platform',
-            'tenant_id' => 'tenant_id',
-            'payload' => 'config', // 可选 JSON 列；无列/为空则读 attributes
-        ],
-        'attributes' => [
-            'client_id',
-            'client_secret',
-            'redirect_uri',
-            'app_id',
-            'app_secret',
-            'api_key',
-            'drive_root_folder',
-            'scopes',
-            'timeout',
-            'connect_timeout',
-            'proxy',
-        ],
-    ],
-
     // 自定义平台 class 映射（工厂可扩展 / 覆盖）
     'platforms_map' => [
         // 'my_docs' => \App\Docs\Platform\MyDocsPlatform::class,
@@ -256,7 +233,32 @@ DOCS_CONFIG_SOURCE=database
 # DOCS_CONFIG_TABLE=docs_platform_configs
 ```
 
-重新发布或手动合并 `config/autoload/docs.php` 中的 `config_source` / `database` 段。
+在 `config/autoload/docs.php` 自行补上 `database` 段（默认发布配置不含此项；代码内有默认表名 / 列名）：
+
+```php
+'database' => [
+    'connection' => env('DOCS_DB_CONNECTION'), // null = 默认库
+    'table' => env('DOCS_CONFIG_TABLE', 'docs_platform_configs'),
+    'columns' => [
+        'platform' => 'platform',
+        'tenant_id' => 'tenant_id',
+        'payload' => 'config',
+    ],
+    'attributes' => [
+        'client_id',
+        'client_secret',
+        'redirect_uri',
+        'app_id',
+        'app_secret',
+        'api_key',
+        'drive_root_folder',
+        'scopes',
+        'timeout',
+        'connect_timeout',
+        'proxy',
+    ],
+],
+```
 
 #### 2. 建表并写入配置
 

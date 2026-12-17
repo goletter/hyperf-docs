@@ -14,7 +14,7 @@ use RuntimeException;
 /**
  * 从数据库读取平台配置，缺失字段回落到文件配置.
  *
- * 表约定见 publish/docs.php 中 docs.database.
+ * 表约定由 docs.database 配置（可选；缺省用默认表名/列名）。
  * 支持两种存法：
  * 1) JSON 列（columns.payload，默认 config）
  * 2) 平铺列（database.attributes，如 client_id / client_secret / redirect_uri）
