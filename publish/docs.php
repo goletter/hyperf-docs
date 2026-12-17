@@ -15,29 +15,6 @@ return [
     */
     'config_source' => env('DOCS_CONFIG_SOURCE', 'file'),
 
-    // config_source=database：优先 JSON 列（columns.payload），否则读 attributes 平铺列
-    'database' => [
-        'connection' => env('DOCS_DB_CONNECTION'),
-        'table' => env('DOCS_CONFIG_TABLE', 'docs_platform_configs'),
-        'columns' => [
-            'platform' => 'platform',
-            'tenant_id' => 'tenant_id',
-            'payload' => 'config',
-        ],
-        'attributes' => [
-            'client_id',
-            'client_secret',
-            'redirect_uri',
-            'app_id',
-            'app_secret',
-            'api_key',
-            'drive_root_folder',
-            'scopes',
-            'timeout',
-            'connect_timeout',
-        ],
-    ],
-
     /*
     |--------------------------------------------------------------------------
     | 请求耗时日志（默认关闭）
@@ -89,6 +66,12 @@ return [
             // HTTP 超时（秒）；大表 / 弱网可调大，也可 make() 时传入
             'timeout' => (float) env('GOOGLE_DOCS_TIMEOUT', 60),
             'connect_timeout' => (float) env('GOOGLE_DOCS_CONNECT_TIMEOUT', 10),
+            // 代理：string | list（失败切换）| Guzzle map（不轮询）
+            // 'proxy' => env('GOOGLE_DOCS_PROXY', ''),
+            // 'proxy' => [
+            //     'http://user:pass@proxy1:8080',
+            //     'socks5://user:pass@proxy2:1080',
+            // ],
             'scopes' => [
                 'https://www.googleapis.com/auth/documents',
                 'https://www.googleapis.com/auth/drive.file',
@@ -103,6 +86,12 @@ return [
             'drive_root_folder' => env('TENCENT_DOCS_DRIVE_ROOT_FOLDER_NAME', 'Goletter'),
             'timeout' => (float) env('TENCENT_DOCS_TIMEOUT', 60),
             'connect_timeout' => (float) env('TENCENT_DOCS_CONNECT_TIMEOUT', 10),
+            // 代理：string | list（失败切换）| Guzzle map（不轮询）
+            // 'proxy' => env('TENCENT_DOCS_PROXY', ''),
+            // 'proxy' => [
+            //     'http://user:pass@proxy1:8080',
+            //     'socks5://user:pass@proxy2:1080',
+            // ],
             // 授权 scope，all 表示申请应用已开通的全部权限；也可按需配置为逗号分隔字符串
             'scopes' => env('TENCENT_DOCS_SCOPES', 'all'),
         ],
@@ -115,6 +104,12 @@ return [
             'drive_root_folder' => env('FEISHU_DRIVE_ROOT_FOLDER_NAME', 'Goletter'),
             'timeout' => (float) env('FEISHU_DOCS_TIMEOUT', 60),
             'connect_timeout' => (float) env('FEISHU_DOCS_CONNECT_TIMEOUT', 10),
+            // 代理：string | list（失败切换）| Guzzle map（不轮询）
+            // 'proxy' => env('FEISHU_DOCS_PROXY', ''),
+            // 'proxy' => [
+            //     'http://user:pass@proxy1:8080',
+            //     'socks5://user:pass@proxy2:1080',
+            // ],
             // 空格或逗号分隔；offline_access 用于拿到 refresh_token
             'scopes' => env(
                 'FEISHU_SCOPES',

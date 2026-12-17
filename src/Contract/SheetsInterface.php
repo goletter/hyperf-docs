@@ -9,13 +9,13 @@ interface SheetsInterface
     /**
      * 创建表格.
      *
-     * @param array{access_token: string, open_id?: string, user_id?: string} $token
+     * @param array{access_token: string|list<string>, open_id?: string|list<string>, user_id?: string|list<string>} $token access_token 可为多个，鉴权失败自动切换
      * @return array{id: string, title: string, url: string, raw: mixed}
      */
     public function createSpreadsheet(array $token, string $title, ?string $folderId = null): array;
 
     /**
-     * @param array{access_token: string, open_id?: string, user_id?: string} $token
+     * @param array{access_token: string|list<string>, open_id?: string|list<string>, user_id?: string|list<string>} $token
      * @param int $minNonEmpty 每行至少几个非空单元格才保留（默认 1）
      * @return list<list<mixed>>
      */
