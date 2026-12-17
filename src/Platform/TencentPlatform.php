@@ -56,19 +56,21 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
 
     public function createSpreadsheet(array $token, string $title, ?string $folderId = null): array
     {
-        $file = $this->tencentSheets->createSpreadsheet(
-            $this->accessToken($token),
-            $this->openId($token),
-            $title,
-            $folderId,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($title, $folderId): array {
+            $file = $this->tencentSheets->createSpreadsheet(
+                $this->accessToken($token),
+                $this->openId($token),
+                $title,
+                $folderId,
+            );
 
-        return [
-            'id' => (string) ($file['ID'] ?? $file['id'] ?? ''),
-            'title' => (string) ($file['title'] ?? $title),
-            'url' => (string) ($file['url'] ?? ''),
-            'raw' => $file,
-        ];
+            return [
+                'id' => (string) ($file['ID'] ?? $file['id'] ?? ''),
+                'title' => (string) ($file['title'] ?? $title),
+                'url' => (string) ($file['url'] ?? ''),
+                'raw' => $file,
+            ];
+        });
     }
 
     public function readCells(
@@ -77,13 +79,15 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
         string $range = 'A1:Z1000',
         int $minNonEmpty = 1,
     ): array {
-        return $this->tencentSheets->readCells(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $minNonEmpty,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $minNonEmpty): array {
+            return $this->tencentSheets->readCells(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $minNonEmpty,
+            );
+        });
     }
 
     public function findRows(
@@ -93,25 +97,29 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
         string|int $column,
         mixed $value,
     ): array {
-        return $this->tencentSheets->findRows(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $column,
-            $value,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $column, $value): array {
+            return $this->tencentSheets->findRows(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $column,
+                $value,
+            );
+        });
     }
 
     public function writeCells(array $token, string $spreadsheetId, string $range, array $values): void
     {
-        $this->tencentSheets->writeCells(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $values,
-        );
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): void {
+            $this->tencentSheets->writeCells(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $values,
+            );
+        });
     }
 
     public function updateRow(
@@ -123,16 +131,18 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
         string|int|null $column = null,
         mixed $match = null,
     ): ?array {
-        return $this->tencentSheets->updateRow(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $row,
-            $column,
-            $match,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $row, $column, $match): ?array {
+            return $this->tencentSheets->updateRow(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $row,
+                $column,
+                $match,
+            );
+        });
     }
 
     public function deleteRow(
@@ -143,37 +153,43 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
         string|int|null $column = null,
         mixed $match = null,
     ): ?array {
-        return $this->tencentSheets->deleteRow(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $row,
-            $column,
-            $match,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $row, $column, $match): ?array {
+            return $this->tencentSheets->deleteRow(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $row,
+                $column,
+                $match,
+            );
+        });
     }
 
     public function appendCells(array $token, string $spreadsheetId, string $range, array $values): array
     {
-        return $this->tencentSheets->appendCells(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $values,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): array {
+            return $this->tencentSheets->appendCells(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $values,
+            );
+        });
     }
 
     public function insertAfterHeader(array $token, string $spreadsheetId, string $range, array $values): array
     {
-        return $this->tencentSheets->insertAfterHeader(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $values,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): array {
+            return $this->tencentSheets->insertAfterHeader(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $values,
+            );
+        });
     }
 
     public function upsertRows(
@@ -184,15 +200,17 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
         string|int|array $column,
         int $dataStartRow = 2,
     ): array {
-        return $this->tencentSheets->upsertRows(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $column,
-            $dataStartRow,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $column, $dataStartRow): array {
+            return $this->tencentSheets->upsertRows(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $column,
+                $dataStartRow,
+            );
+        });
     }
 
     public function insertBlock(
@@ -203,15 +221,17 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
         int $dataStartRow = 2,
         string $position = 'prepend',
     ): array {
-        return $this->tencentSheets->insertBlock(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $dataStartRow,
-            $position,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $dataStartRow, $position): array {
+            return $this->tencentSheets->insertBlock(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $dataStartRow,
+                $position,
+            );
+        });
     }
 
     public function upsertBlock(
@@ -223,36 +243,42 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
         int $dataStartRow = 2,
         string $position = 'prepend',
     ): array {
-        return $this->tencentSheets->upsertBlock(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $column,
-            $dataStartRow,
-            $position,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $column, $dataStartRow, $position): array {
+            return $this->tencentSheets->upsertBlock(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $column,
+                $dataStartRow,
+                $position,
+            );
+        });
     }
 
     public function batchWrite(array $token, string $spreadsheetId, array $data): void
     {
-        $this->tencentSheets->batchWrite(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $data,
-        );
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $data): void {
+            $this->tencentSheets->batchWrite(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $data,
+            );
+        });
     }
 
     public function addSheet(array $token, string $spreadsheetId, string $title): void
     {
-        $this->tencentSheets->addSheet(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $title,
-        );
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $title): void {
+            $this->tencentSheets->addSheet(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $title,
+            );
+        });
     }
 
     public function moveSpreadsheetToDateFolder(
@@ -261,22 +287,26 @@ class TencentPlatform implements PlatformInterface, AuthInterface, SheetsInterfa
         ?string $rootFolderName = null,
         ?string $date = null,
     ): array {
-        return $this->tencentSheets->moveSpreadsheetToDateFolder(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-            $rootFolderName,
-            $date,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $rootFolderName, $date): array {
+            return $this->tencentSheets->moveSpreadsheetToDateFolder(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+                $rootFolderName,
+                $date,
+            );
+        });
     }
 
     public function shareSpreadsheetForAnyoneReader(array $token, string $spreadsheetId): mixed
     {
-        return $this->tencentSheets->shareSpreadsheetForAnyoneReader(
-            $this->accessToken($token),
-            $this->openId($token),
-            $spreadsheetId,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId): mixed {
+            return $this->tencentSheets->shareSpreadsheetForAnyoneReader(
+                $this->accessToken($token),
+                $this->openId($token),
+                $spreadsheetId,
+            );
+        });
     }
 
     /**

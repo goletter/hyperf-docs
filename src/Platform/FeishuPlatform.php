@@ -56,18 +56,20 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
 
     public function createSpreadsheet(array $token, string $title, ?string $folderId = null): array
     {
-        $file = $this->feishuSheets->createSpreadsheet(
-            $this->accessToken($token),
-            $title,
-            $folderId,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($title, $folderId): array {
+            $file = $this->feishuSheets->createSpreadsheet(
+                $this->accessToken($token),
+                $title,
+                $folderId,
+            );
 
-        return [
-            'id' => (string) ($file['spreadsheet_token'] ?? ''),
-            'title' => (string) ($file['title'] ?? $title),
-            'url' => (string) ($file['url'] ?? ''),
-            'raw' => $file,
-        ];
+            return [
+                'id' => (string) ($file['spreadsheet_token'] ?? ''),
+                'title' => (string) ($file['title'] ?? $title),
+                'url' => (string) ($file['url'] ?? ''),
+                'raw' => $file,
+            ];
+        });
     }
 
     public function readCells(
@@ -76,12 +78,14 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string $range = 'A1:Z1000',
         int $minNonEmpty = 1,
     ): array {
-        return $this->feishuSheets->readCells(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $minNonEmpty,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $minNonEmpty): array {
+            return $this->feishuSheets->readCells(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $minNonEmpty,
+            );
+        });
     }
 
     public function findRows(
@@ -91,23 +95,27 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string|int $column,
         mixed $value,
     ): array {
-        return $this->feishuSheets->findRows(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $column,
-            $value,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $column, $value): array {
+            return $this->feishuSheets->findRows(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $column,
+                $value,
+            );
+        });
     }
 
     public function writeCells(array $token, string $spreadsheetId, string $range, array $values): void
     {
-        $this->feishuSheets->writeCells(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-        );
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): void {
+            $this->feishuSheets->writeCells(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+            );
+        });
     }
 
     public function updateRow(
@@ -119,15 +127,17 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string|int|null $column = null,
         mixed $match = null,
     ): ?array {
-        return $this->feishuSheets->updateRow(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $row,
-            $column,
-            $match,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $row, $column, $match): ?array {
+            return $this->feishuSheets->updateRow(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $row,
+                $column,
+                $match,
+            );
+        });
     }
 
     public function deleteRow(
@@ -138,34 +148,40 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string|int|null $column = null,
         mixed $match = null,
     ): ?array {
-        return $this->feishuSheets->deleteRow(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $row,
-            $column,
-            $match,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $row, $column, $match): ?array {
+            return $this->feishuSheets->deleteRow(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $row,
+                $column,
+                $match,
+            );
+        });
     }
 
     public function appendCells(array $token, string $spreadsheetId, string $range, array $values): array
     {
-        return $this->feishuSheets->appendCells(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): array {
+            return $this->feishuSheets->appendCells(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+            );
+        });
     }
 
     public function insertAfterHeader(array $token, string $spreadsheetId, string $range, array $values): array
     {
-        return $this->feishuSheets->insertAfterHeader(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): array {
+            return $this->feishuSheets->insertAfterHeader(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+            );
+        });
     }
 
     public function upsertRows(
@@ -176,14 +192,16 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string|int|array $column,
         int $dataStartRow = 2,
     ): array {
-        return $this->feishuSheets->upsertRows(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $column,
-            $dataStartRow,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $column, $dataStartRow): array {
+            return $this->feishuSheets->upsertRows(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $column,
+                $dataStartRow,
+            );
+        });
     }
 
     public function insertBlock(
@@ -194,14 +212,16 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         int $dataStartRow = 2,
         string $position = 'prepend',
     ): array {
-        return $this->feishuSheets->insertBlock(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $dataStartRow,
-            $position,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $dataStartRow, $position): array {
+            return $this->feishuSheets->insertBlock(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $dataStartRow,
+                $position,
+            );
+        });
     }
 
     public function upsertBlock(
@@ -213,33 +233,39 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         int $dataStartRow = 2,
         string $position = 'prepend',
     ): array {
-        return $this->feishuSheets->upsertBlock(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $column,
-            $dataStartRow,
-            $position,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $column, $dataStartRow, $position): array {
+            return $this->feishuSheets->upsertBlock(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $column,
+                $dataStartRow,
+                $position,
+            );
+        });
     }
 
     public function batchWrite(array $token, string $spreadsheetId, array $data): void
     {
-        $this->feishuSheets->batchWrite(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $data,
-        );
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $data): void {
+            $this->feishuSheets->batchWrite(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $data,
+            );
+        });
     }
 
     public function addSheet(array $token, string $spreadsheetId, string $title): void
     {
-        $this->feishuSheets->addSheet(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $title,
-        );
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $title): void {
+            $this->feishuSheets->addSheet(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $title,
+            );
+        });
     }
 
     public function moveSpreadsheetToDateFolder(
@@ -248,20 +274,24 @@ class FeishuPlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         ?string $rootFolderName = null,
         ?string $date = null,
     ): array {
-        return $this->feishuSheets->moveSpreadsheetToDateFolder(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $rootFolderName,
-            $date,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $rootFolderName, $date): array {
+            return $this->feishuSheets->moveSpreadsheetToDateFolder(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $rootFolderName,
+                $date,
+            );
+        });
     }
 
     public function shareSpreadsheetForAnyoneReader(array $token, string $spreadsheetId): mixed
     {
-        return $this->feishuSheets->shareSpreadsheetForAnyoneReader(
-            $this->accessToken($token),
-            $spreadsheetId,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId): mixed {
+            return $this->feishuSheets->shareSpreadsheetForAnyoneReader(
+                $this->accessToken($token),
+                $spreadsheetId,
+            );
+        });
     }
 
     /**

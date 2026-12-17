@@ -60,9 +60,11 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         // Google 创建接口不支持直接指定 folderId；如需归档请再调 moveSpreadsheetToDateFolder
         unset($folderId);
 
-        $spreadsheet = $this->googleSheets->createSpreadsheet($this->accessToken($token), $title);
+        return $this->withAccessTokenFailover($token, function (array $token) use ($title): array {
+            $spreadsheet = $this->googleSheets->createSpreadsheet($this->accessToken($token), $title);
 
-        return $this->normalizeSpreadsheet($spreadsheet);
+            return $this->normalizeSpreadsheet($spreadsheet);
+        });
     }
 
     public function readCells(
@@ -71,12 +73,14 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string $range = 'A1:Z1000',
         int $minNonEmpty = 1,
     ): array {
-        return $this->googleSheets->readCells(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $minNonEmpty,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $minNonEmpty): array {
+            return $this->googleSheets->readCells(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $minNonEmpty,
+            );
+        });
     }
 
     public function findRows(
@@ -86,18 +90,22 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string|int $column,
         mixed $value,
     ): array {
-        return $this->googleSheets->findRows(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $column,
-            $value,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $column, $value): array {
+            return $this->googleSheets->findRows(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $column,
+                $value,
+            );
+        });
     }
 
     public function writeCells(array $token, string $spreadsheetId, string $range, array $values): void
     {
-        $this->googleSheets->writeCells($this->accessToken($token), $spreadsheetId, $range, $values);
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): void {
+            $this->googleSheets->writeCells($this->accessToken($token), $spreadsheetId, $range, $values);
+        });
     }
 
     public function updateRow(
@@ -109,15 +117,17 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string|int|null $column = null,
         mixed $match = null,
     ): ?array {
-        return $this->googleSheets->updateRow(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $row,
-            $column,
-            $match,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $row, $column, $match): ?array {
+            return $this->googleSheets->updateRow(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $row,
+                $column,
+                $match,
+            );
+        });
     }
 
     public function deleteRow(
@@ -128,29 +138,35 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string|int|null $column = null,
         mixed $match = null,
     ): ?array {
-        return $this->googleSheets->deleteRow(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $row,
-            $column,
-            $match,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $row, $column, $match): ?array {
+            return $this->googleSheets->deleteRow(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $row,
+                $column,
+                $match,
+            );
+        });
     }
 
     public function appendCells(array $token, string $spreadsheetId, string $range, array $values): array
     {
-        return $this->googleSheets->appendCells($this->accessToken($token), $spreadsheetId, $range, $values);
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): array {
+            return $this->googleSheets->appendCells($this->accessToken($token), $spreadsheetId, $range, $values);
+        });
     }
 
     public function insertAfterHeader(array $token, string $spreadsheetId, string $range, array $values): array
     {
-        return $this->googleSheets->insertAfterHeader(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values): array {
+            return $this->googleSheets->insertAfterHeader(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+            );
+        });
     }
 
     public function upsertRows(
@@ -161,14 +177,16 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         string|int|array $column,
         int $dataStartRow = 2,
     ): array {
-        return $this->googleSheets->upsertRows(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $column,
-            $dataStartRow,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $column, $dataStartRow): array {
+            return $this->googleSheets->upsertRows(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $column,
+                $dataStartRow,
+            );
+        });
     }
 
     public function insertBlock(
@@ -179,14 +197,16 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         int $dataStartRow = 2,
         string $position = 'prepend',
     ): array {
-        return $this->googleSheets->insertBlock(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $dataStartRow,
-            $position,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $dataStartRow, $position): array {
+            return $this->googleSheets->insertBlock(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $dataStartRow,
+                $position,
+            );
+        });
     }
 
     public function upsertBlock(
@@ -198,15 +218,17 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         int $dataStartRow = 2,
         string $position = 'prepend',
     ): array {
-        return $this->googleSheets->upsertBlock(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $range,
-            $values,
-            $column,
-            $dataStartRow,
-            $position,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $range, $values, $column, $dataStartRow, $position): array {
+            return $this->googleSheets->upsertBlock(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $range,
+                $values,
+                $column,
+                $dataStartRow,
+                $position,
+            );
+        });
     }
 
     /**
@@ -214,7 +236,9 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
      */
     public function getSheetTitleByGid(array $token, string $spreadsheetId, int|string $gid): string
     {
-        return $this->googleSheets->getSheetTitleByGid($this->accessToken($token), $spreadsheetId, $gid);
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $gid): string {
+            return $this->googleSheets->getSheetTitleByGid($this->accessToken($token), $spreadsheetId, $gid);
+        });
     }
 
     /**
@@ -226,17 +250,23 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         int|string $gid,
         string $a1Range = 'A1:Z1000',
     ): string {
-        return $this->googleSheets->rangeForGid($this->accessToken($token), $spreadsheetId, $gid, $a1Range);
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $gid, $a1Range): string {
+            return $this->googleSheets->rangeForGid($this->accessToken($token), $spreadsheetId, $gid, $a1Range);
+        });
     }
 
     public function batchWrite(array $token, string $spreadsheetId, array $data): void
     {
-        $this->googleSheets->batchWrite($this->accessToken($token), $spreadsheetId, $data);
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $data): void {
+            $this->googleSheets->batchWrite($this->accessToken($token), $spreadsheetId, $data);
+        });
     }
 
     public function addSheet(array $token, string $spreadsheetId, string $title): void
     {
-        $this->googleSheets->addSheet($this->accessToken($token), $spreadsheetId, $title);
+        $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $title): void {
+            $this->googleSheets->addSheet($this->accessToken($token), $spreadsheetId, $title);
+        });
     }
 
     public function moveSpreadsheetToDateFolder(
@@ -245,20 +275,24 @@ class GooglePlatform implements PlatformInterface, AuthInterface, SheetsInterfac
         ?string $rootFolderName = null,
         ?string $date = null,
     ): array {
-        return $this->googleSheets->moveSpreadsheetToDateFolder(
-            $this->accessToken($token),
-            $spreadsheetId,
-            $rootFolderName,
-            $date,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId, $rootFolderName, $date): array {
+            return $this->googleSheets->moveSpreadsheetToDateFolder(
+                $this->accessToken($token),
+                $spreadsheetId,
+                $rootFolderName,
+                $date,
+            );
+        });
     }
 
     public function shareSpreadsheetForAnyoneReader(array $token, string $spreadsheetId): mixed
     {
-        return $this->googleSheets->shareSpreadsheetForAnyoneReader(
-            $this->accessToken($token),
-            $spreadsheetId,
-        );
+        return $this->withAccessTokenFailover($token, function (array $token) use ($spreadsheetId): mixed {
+            return $this->googleSheets->shareSpreadsheetForAnyoneReader(
+                $this->accessToken($token),
+                $spreadsheetId,
+            );
+        });
     }
 
     /**

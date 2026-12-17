@@ -5,6 +5,7 @@ Hyperf 文档平台扩展包，支持多平台：
 - **Google**：OAuth、Sheets、Drive（gid 定位、追加、按内容查找、受保护列 / 勾选框）
 - **腾讯文档**：OAuth、在线表格、文件夹、分享权限
 - **飞书**：OAuth（user_access_token）、电子表格、云空间文件夹、链接分享
+- **运维能力**：HTTP 超时可配、多代理失败切换、多 Access Token 失败切换
 
 ## 安装
 
@@ -81,6 +82,9 @@ return [
             'api_key',
             'drive_root_folder',
             'scopes',
+            'timeout',
+            'connect_timeout',
+            'proxy',
         ],
     ],
 
@@ -98,6 +102,12 @@ return [
             'drive_root_folder' => env('GOOGLE_DRIVE_ROOT_FOLDER_NAME', 'Goletter'),
             'timeout' => (float) env('GOOGLE_DOCS_TIMEOUT', 60),
             'connect_timeout' => (float) env('GOOGLE_DOCS_CONNECT_TIMEOUT', 10),
+            // 代理：string | list（失败切换）| Guzzle map（不轮询）
+            // 'proxy' => env('GOOGLE_DOCS_PROXY', ''),
+            // 'proxy' => [
+            //     'http://user:pass@proxy1:8080',
+            //     'socks5://user:pass@proxy2:1080',
+            // ],
             'scopes' => [
                 'https://www.googleapis.com/auth/documents',
                 'https://www.googleapis.com/auth/drive.file',
@@ -111,6 +121,7 @@ return [
             'drive_root_folder' => env('TENCENT_DOCS_DRIVE_ROOT_FOLDER_NAME', 'Goletter'),
             'timeout' => (float) env('TENCENT_DOCS_TIMEOUT', 60),
             'connect_timeout' => (float) env('TENCENT_DOCS_CONNECT_TIMEOUT', 10),
+            // 'proxy' => env('TENCENT_DOCS_PROXY', ''),
             // OAuth 文档要求 scope 固定为 all；实际权限以开放平台已开通权限为准
             'scopes' => env('TENCENT_DOCS_SCOPES', 'all'),
         ],
@@ -121,6 +132,7 @@ return [
             'drive_root_folder' => env('FEISHU_DRIVE_ROOT_FOLDER_NAME', 'Goletter'),
             'timeout' => (float) env('FEISHU_DOCS_TIMEOUT', 60),
             'connect_timeout' => (float) env('FEISHU_DOCS_CONNECT_TIMEOUT', 10),
+            // 'proxy' => env('FEISHU_DOCS_PROXY', ''),
             'scopes' => env('FEISHU_SCOPES', 'sheets:spreadsheet drive:drive offline_access'),
         ],
     ],
@@ -138,6 +150,94 @@ $docs->make('google', [
     'connect_timeout' => 15,
 ]);
 ```
+
+### HTTP 代理（多代理失败切换）
+
+Google / 腾讯 / 飞书 Client 均支持 `proxy`，形态与 Guzzle 一致：
+
+| 类型 | 行为 |
+| --- | --- |
+| `string` | 单个代理 |
+| `list<string>` | 代理池；连接失败自动切下一个，成功后粘滞当前代理 |
+| 关联数组 `['http' => ..., 'https' => ...]` | Guzzle 协议映射，**不轮询** |
+
+配置示例（`config/autoload/docs.php`）：
+
+```php
+'google' => [
+    // 单个
+    // 'proxy' => env('GOOGLE_DOCS_PROXY', ''),
+
+    // 多个：连接失败自动切下一个（支持 http / socks5）
+    'proxy' => [
+        'http://user:pass@proxy1:8080',
+        'socks5://user:pass@proxy2:1080',
+    ],
+],
+```
+
+也可在 `make()` 时传入（覆盖全局配置）：
+
+```php
+$docs->make('google', [
+    'client_id' => '...',
+    'client_secret' => '...',
+    'redirect_uri' => '...',
+    'proxy' => [
+        'http://user:pass@proxy1:8080',
+        'socks5://user:pass@proxy2:1080',
+    ],
+]);
+```
+
+切换条件：`ConnectException`、无响应的 `RequestException`，以及消息中含 `curl error 7/28/35`、`connection timed out`、`failed to connect`、`proxy` 等。SOCKS5 会额外设置 `CURLOPT_PROXYTYPE = CURLPROXY_SOCKS5_HOSTNAME`。
+
+### 多 Access Token 失败切换
+
+Sheets 调用时 `token.access_token` 可为 `string` 或 `list<string>`。鉴权失败（`*TokenExpiredException` / HTTP 401 等）自动切下一个；成功后粘滞当前可用 token。网络/代理失败**不切** token（交给代理层）。
+
+| 类型 | 行为 |
+| --- | --- |
+| `string` | 单个 token（原有写法） |
+| `list<string>` | token 池；鉴权失败自动切下一个，成功后粘滞 |
+
+```php
+// 单个（原有写法）
+$token = ['access_token' => $accessToken];
+
+// 多个：token1 失效后自动试 token2
+$token = [
+    'access_token' => [
+        $accessToken1,
+        $accessToken2,
+    ],
+];
+
+$docs->sheets('google')->readCells($token, $spreadsheetId, "gid:{$gid}");
+```
+
+腾讯文档可把 `open_id` 配成与 `access_token` **等长的 list**，按同一下标配对：
+
+```php
+$token = [
+    'access_token' => [$token1, $token2],
+    'open_id' => [$openId1, $openId2],
+];
+
+$docs->sheets('tencent')->readCells($token, $spreadsheetId, 'A1:Z1000');
+```
+
+飞书同样支持 list：
+
+```php
+$token = [
+    'access_token' => [$feishuToken1, $feishuToken2],
+];
+
+$docs->sheets('feishu')->readCells($token, $spreadsheetToken, 'A1:Z1000');
+```
+
+与代理同时开启时：先在当前 token 下走代理失败切换，仍鉴权失败再换下一个 token。
 
 ### 从数据库读取平台凭证（使用说明）
 
@@ -245,6 +345,7 @@ GOOGLE_API_KEY=
 GOOGLE_DRIVE_ROOT_FOLDER_NAME=Goletter
 GOOGLE_DOCS_TIMEOUT=60
 GOOGLE_DOCS_CONNECT_TIMEOUT=10
+# GOOGLE_DOCS_PROXY=http://user:pass@proxy:8080
 GOOGLE_TOKEN=
 GOOGLE_REFRESH_TOKEN=
 GOOGLE_SPREADSHEET_ID=
@@ -256,6 +357,7 @@ TENCENT_DOCS_REDIRECT_URI=
 TENCENT_DOCS_DRIVE_ROOT_FOLDER_NAME=Goletter
 TENCENT_DOCS_TIMEOUT=60
 TENCENT_DOCS_CONNECT_TIMEOUT=10
+# TENCENT_DOCS_PROXY=http://user:pass@proxy:8080
 TENCENT_DOCS_SCOPES=all
 TENCENT_DOCS_TOKEN=
 TENCENT_DOCS_OPEN_ID=
@@ -267,15 +369,16 @@ FEISHU_REDIRECT_URI=
 FEISHU_DRIVE_ROOT_FOLDER_NAME=Goletter
 FEISHU_DOCS_TIMEOUT=60
 FEISHU_DOCS_CONNECT_TIMEOUT=10
+# FEISHU_DOCS_PROXY=http://user:pass@proxy:8080
 FEISHU_SCOPES=sheets:spreadsheet drive:drive offline_access
 FEISHU_TOKEN=
 FEISHU_REFRESH_TOKEN=
 ```
 
+> 多代理请在 `docs.php` 里用 PHP 数组配置；`env()` 只能返回单个字符串。  
 > Google：`access_token` 短期有效，请保存 `refresh_token` 并在过期后刷新。  
 > 腾讯文档需先在 [开放合作平台](https://docs.qq.com/open) 创建应用并完成审核；OpenAPI 除 `Access-Token` 外必须带 `Open-Id`（换 token 回包中的 `user_id`）。表格接口通常需要 `scope.sheet` / `scope.sheet.readonly`。  
 > 飞书需在 [开放平台](https://open.feishu.cn/) 创建应用，开通电子表格 / 云文档权限，并配置重定向 URL。授权 scope 须含 `offline_access` 才能拿到 `refresh_token`（每次刷新都会换新的 refresh_token，旧的立即失效）。token 只需 `access_token`，无需 `open_id`。
-
 ## 使用
 
 三个平台都已定义，通过**工厂模式**创建，可同时配置、按需选用。
@@ -298,6 +401,7 @@ $authUrl = $this->docs->auth('google')->getAuthUrl();
 
 $file = $this->docs->sheets('google')->createSpreadsheet(
     ['access_token' => $googleToken['access_token']],
+    // 或多个：['access_token' => [$token1, $token2]]
     '报表'
 );
 
@@ -305,6 +409,9 @@ $file = $this->docs->sheets('tencent')->createSpreadsheet(
     [
         'access_token' => $tencentToken['access_token'],
         'open_id' => $tencentToken['open_id'],
+        // 或多个配对：
+        // 'access_token' => [$t1, $t2],
+        // 'open_id' => [$o1, $o2],
     ],
     '报表'
 );
@@ -325,6 +432,7 @@ $platform = $this->docs->make('google', [
     'client_secret' => $row['client_secret'],
     'redirect_uri' => $row['redirect_uri'],
     'drive_root_folder' => 'Goletter',
+    // 'proxy' => ['http://user:pass@proxy1:8080', 'socks5://user:pass@proxy2:1080'],
 ]);
 
 $authUrl = $platform->auth()->getAuthUrl($state);
@@ -419,6 +527,8 @@ $platform = $this->docs->platform('google');
 $sheets = $platform->sheets();
 
 $token = ['access_token' => $accessToken];
+// 多个 token：鉴权失败自动切换
+// $token = ['access_token' => [$accessToken1, $accessToken2]];
 // 过期时：
 // $token = $platform->refreshToken($refreshToken);
 
@@ -741,6 +851,7 @@ $sheets = $this->docs->sheets('tencent');
 $tokenPayload = [
     'access_token' => $accessToken,
     'open_id' => $openId,
+    // 多 token：['access_token' => [$t1, $t2], 'open_id' => [$o1, $o2]]
 ];
 $sheets->appendCells($tokenPayload, $spreadsheetId, 'A1', [
     '张三', '技术部',
@@ -786,6 +897,7 @@ $parsed = $this->docs->sheets('feishu')->parseSpreadsheetUrl($url);
 
 $sheets = $this->docs->sheets('feishu');
 $tokenPayload = ['access_token' => $token['access_token']];
+// 多 token：$tokenPayload = ['access_token' => [$token1, $token2]];
 
 // range：默认第一张表；也可用 sheetId / 标题
 $values = $sheets->readCells($tokenPayload, $spreadsheetToken, 'A1:Z1000');
@@ -818,6 +930,8 @@ $sheets->shareSpreadsheetForAnyoneReader($tokenPayload, $spreadsheetToken);
 | 能力 | Google | 腾讯文档 | 飞书 |
 | --- | --- | --- | --- |
 | OAuth 授权 / 刷新 | ✅ | ✅ | ✅ user_access_token |
+| 多代理失败切换 | ✅ `proxy` | ✅ `proxy` | ✅ `proxy` |
+| 多 Token 失败切换 | ✅ `access_token[]` | ✅ token + open_id 配对 | ✅ `access_token[]` |
 | 创建表格 | ✅ Spreadsheet | ✅ `type=sheet` | ✅ sheets v3 |
 | 读单元格 | ✅ Values（过滤空行） | ✅ spreadsheet v3 | ✅ sheets v2 values |
 | 写单元格 | ✅ Values（null 跳过保护列） | ✅ sheetbook v2 | ✅ sheets v2 values |

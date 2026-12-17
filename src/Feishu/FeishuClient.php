@@ -8,6 +8,7 @@ use Goletter\Docs\Contract\PlatformConfigRepositoryInterface;
 use Goletter\Docs\Feishu\Exceptions\FeishuApiException;
 use Goletter\Docs\Feishu\Exceptions\FeishuTokenExpiredException;
 use Goletter\Docs\Support\RequestLogger;
+use Goletter\Docs\Support\RotatesProxies;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
@@ -16,6 +17,8 @@ use Psr\Http\Message\ResponseInterface;
 
 class FeishuClient
 {
+    use RotatesProxies;
+
     public const BASE_URI = 'https://open.feishu.cn';
 
     public const ACCOUNTS_URI = 'https://accounts.feishu.cn';
@@ -27,16 +30,44 @@ class FeishuClient
         protected RequestLogger $requestLogger,
         protected ClientFactory $clientFactory,
     ) {
+        $proxy = $this->option('proxy');
+        $this->bootstrapProxies(is_string($proxy) || is_array($proxy) ? $proxy : null);
     }
 
     public function http(): GuzzleClient
     {
-        return $this->http ??= $this->clientFactory->create([
+        return $this->http ??= $this->clientFactory->create($this->buildHttpOptions());
+    }
+
+    protected function rebuildHttpClient(): void
+    {
+        $this->http = $this->clientFactory->create($this->buildHttpOptions());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function buildHttpOptions(): array
+    {
+        $options = [
             'base_uri' => self::BASE_URI,
             'timeout' => $this->httpTimeout(),
             'connect_timeout' => $this->httpConnectTimeout(),
             'http_errors' => false,
-        ]);
+        ];
+
+        $proxy = $this->resolveGuzzleProxy();
+        if (self::isUsableProxy($proxy)) {
+            $options['proxy'] = $proxy;
+            $options['curl'] = [
+                CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+            ];
+            if (self::isSocksProxy($proxy)) {
+                $options['curl'][CURLOPT_PROXYTYPE] = CURLPROXY_SOCKS5_HOSTNAME;
+            }
+        }
+
+        return $options;
     }
 
     protected function httpTimeout(): float
@@ -76,23 +107,25 @@ class FeishuClient
         array $query = [],
     ): array {
         $run = function () use ($method, $uri, $accessToken, $json, $query): array {
-            $options = [
-                'headers' => $this->authHeaders($accessToken),
-                'query' => $query,
-            ];
-            if ($json !== null) {
-                $options['json'] = $json;
-            }
+            return $this->withProxyFailover(function () use ($method, $uri, $accessToken, $json, $query): array {
+                $options = [
+                    'headers' => $this->authHeaders($accessToken),
+                    'query' => $query,
+                ];
+                if ($json !== null) {
+                    $options['json'] = $json;
+                }
 
-            try {
-                $response = $this->http()->request($method, $uri, $options);
-            } catch (RequestException $e) {
-                throw $this->fromRequestException($e);
-            } catch (GuzzleException $e) {
-                throw new FeishuApiException($e->getMessage(), (int) $e->getCode(), [], $e);
-            }
+                try {
+                    $response = $this->http()->request($method, $uri, $options);
+                } catch (RequestException $e) {
+                    throw $this->fromRequestException($e);
+                } catch (GuzzleException $e) {
+                    throw new FeishuApiException($e->getMessage(), (int) $e->getCode(), [], $e);
+                }
 
-            return $this->decodeResponse($response);
+                return $this->decodeResponse($response);
+            });
         };
 
         return $this->requestLogger->measure('feishu', $method, $uri, $run);
@@ -109,21 +142,23 @@ class FeishuClient
     public function requestOAuth(string $method, string $uri, array $json = []): array
     {
         $run = function () use ($method, $uri, $json): array {
-            try {
-                $response = $this->http()->request($method, $uri, [
-                    'headers' => [
-                        'Content-Type' => 'application/json; charset=utf-8',
-                        'Accept' => 'application/json',
-                    ],
-                    'json' => $json,
-                ]);
-            } catch (RequestException $e) {
-                throw $this->fromRequestException($e);
-            } catch (GuzzleException $e) {
-                throw new FeishuApiException($e->getMessage(), (int) $e->getCode(), [], $e);
-            }
+            return $this->withProxyFailover(function () use ($method, $uri, $json): array {
+                try {
+                    $response = $this->http()->request($method, $uri, [
+                        'headers' => [
+                            'Content-Type' => 'application/json; charset=utf-8',
+                            'Accept' => 'application/json',
+                        ],
+                        'json' => $json,
+                    ]);
+                } catch (RequestException $e) {
+                    throw $this->fromRequestException($e);
+                } catch (GuzzleException $e) {
+                    throw new FeishuApiException($e->getMessage(), (int) $e->getCode(), [], $e);
+                }
 
-            return $this->decodeResponse($response, true);
+                return $this->decodeResponse($response, true);
+            });
         };
 
         return $this->requestLogger->measure('feishu', $method, $uri, $run);

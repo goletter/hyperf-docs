@@ -11,12 +11,15 @@ use Goletter\Docs\Contract\PlatformConfigRepositoryInterface;
 use Goletter\Docs\Google\Exceptions\GoogleApiException;
 use Goletter\Docs\Google\Exceptions\GoogleTokenExpiredException;
 use Goletter\Docs\Support\RequestLogger;
+use Goletter\Docs\Support\RotatesProxies;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\RequestException;
 use Hyperf\Guzzle\ClientFactory;
 
 class GoogleClient
 {
+    use RotatesProxies;
+
     protected ?GuzzleClient $http = null;
 
     public function __construct(
@@ -24,6 +27,8 @@ class GoogleClient
         protected RequestLogger $requestLogger,
         protected ClientFactory $clientFactory,
     ) {
+        $proxy = $this->option('proxy');
+        $this->bootstrapProxies(is_string($proxy) || is_array($proxy) ? $proxy : null);
     }
 
     /**
@@ -69,17 +74,19 @@ class GoogleClient
     public function request(callable $callback): mixed
     {
         $run = function () use ($callback): mixed {
-            try {
-                return $callback();
-            } catch (GoogleApiException $e) {
-                throw $e;
-            } catch (GoogleServiceException $e) {
-                $this->handleServiceException($e);
-            } catch (RequestException $e) {
-                $this->handleRequestException($e);
-            } catch (GoogleException $e) {
-                throw new GoogleApiException($e->getMessage(), (int) $e->getCode(), [], $e);
-            }
+            return $this->withProxyFailover(function () use ($callback): mixed {
+                try {
+                    return $callback();
+                } catch (GoogleApiException $e) {
+                    throw $e;
+                } catch (GoogleServiceException $e) {
+                    $this->handleServiceException($e);
+                } catch (RequestException $e) {
+                    $this->handleRequestException($e);
+                } catch (GoogleException $e) {
+                    throw new GoogleApiException($e->getMessage(), (int) $e->getCode(), [], $e);
+                }
+            });
         };
 
         return $this->requestLogger->measure('google', 'SDK', 'google_sdk', $run);
@@ -132,14 +139,40 @@ class GoogleClient
      */
     protected function http(): GuzzleClient
     {
-        return $this->http ??= $this->clientFactory->create([
+        return $this->http ??= $this->clientFactory->create($this->buildHttpOptions());
+    }
+
+    protected function rebuildHttpClient(): void
+    {
+        $this->http = $this->clientFactory->create($this->buildHttpOptions());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function buildHttpOptions(): array
+    {
+        $options = [
             'headers' => [
                 'Accept-Encoding' => 'identity',
             ],
             'timeout' => $this->httpTimeout(),
             'connect_timeout' => $this->httpConnectTimeout(),
             'http_errors' => false,
-        ]);
+        ];
+
+        $proxy = $this->resolveGuzzleProxy();
+        if (self::isUsableProxy($proxy)) {
+            $options['proxy'] = $proxy;
+            $options['curl'] = [
+                CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+            ];
+            if (self::isSocksProxy($proxy)) {
+                $options['curl'][CURLOPT_PROXYTYPE] = CURLPROXY_SOCKS5_HOSTNAME;
+            }
+        }
+
+        return $options;
     }
 
     protected function httpTimeout(): float
